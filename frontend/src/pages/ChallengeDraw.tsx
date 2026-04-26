@@ -8,7 +8,7 @@ import SidebarTrigger from '../components/SidebarTrigger'
 import AppFooter from '../components/AppFooter'
 import { getLevelById } from '../config/levels'
 import { api, type GuessRequest } from '../utils/api'
-import { getAIConfig } from '../utils/aiConfig'
+import { getAIConfig, LOCAL_VL_MODEL_CONFIG } from '../utils/aiConfig'
 import { generatePoster, downloadPoster } from '../utils/posterGenerator'
 import { useUser } from '../context/UserContext'
 import { useTranslation } from 'react-i18next'
@@ -230,10 +230,14 @@ function ChallengeDraw() {
       }
 
       // 如果有自定义视觉模型配置，则使用
-      if (aiConfig.visionUrl && aiConfig.visionKey && aiConfig.visionModelName) {
+      const hasVisionConfig = aiConfig.callPreference === 'custom-local'
+        ? !!(aiConfig.visionUrl && aiConfig.visionModelName)
+        : !!(aiConfig.visionUrl && aiConfig.visionKey && aiConfig.visionModelName)
+
+      if (hasVisionConfig) {
         requestBody.config = {
           url: aiConfig.visionUrl,
-          key: aiConfig.visionKey,
+          key: aiConfig.visionKey || LOCAL_VL_MODEL_CONFIG.visionKey,
           model: aiConfig.visionModelName,
         }
         console.log('✅ 使用自定义视觉模型配置')

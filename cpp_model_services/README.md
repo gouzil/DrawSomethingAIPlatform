@@ -171,6 +171,16 @@ curl -X POST http://127.0.0.1:8004/images/generations \
 - **视觉模型**: 用于"挑战绘画"页面的 AI 猜词功能
 - **文生图模型**: 用于"AI 绘画"页面的图像生成功能
 
+### Tauri 打包集成
+
+Tauri 打包脚本会将 `llama-server.exe` 复制为 `frontend/src-tauri/binaries/llama-server-x86_64-pc-windows-msvc.exe`，并将 `cpp_model_services` 目录作为资源打包。桌面端选择“本地模型”并加载视觉模型时，会启动该 sidecar：
+
+```powershell
+.\llama-server.exe --model models\Qwen3VL-2B-Instruct\Qwen3VL-2B-Instruct-Q8_0.gguf --mmproj models\Qwen3VL-2B-Instruct\mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf --host 127.0.0.1 --port 8080 --ctx-size 4096 --threads 4
+```
+
+打包前如果希望安装包内置模型，请先运行 `python cpp_model_services\prepare_model.py`，否则运行时会提示缺少 GGUF 或 mmproj 文件。
+
 ## 注意事项
 
 1. **硬件要求**: 确保有足够的 RAM 和 CPU 资源

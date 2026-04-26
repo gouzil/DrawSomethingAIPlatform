@@ -14,10 +14,38 @@ import {
   resetAIConfigToPlatform,
   isAIConfigValid,
   DEFAULT_AI_CONFIG,
+  LOCAL_VL_MODEL_CONFIG,
   PLATFORM_PRESETS,
   type AIConfig 
 } from '../utils/aiConfig'
 import './ConfigAI.css'
+
+interface LocalVlModelStatus {
+  success: boolean
+  loaded: boolean
+  url?: string | null
+  port?: number | null
+  model?: string
+  api_key?: string
+  message: string
+}
+
+const invokeLocalVlModel = async (command: 'get_local_vl_model_status' | 'start_local_vl_model' | 'stop_local_vl_model') => {
+  const { invoke } = await import('@tauri-apps/api/tauri')
+  return invoke<LocalVlModelStatus>(command)
+}
+
+const withLocalVisionConfig = (base: AIConfig, status?: LocalVlModelStatus): AIConfig => {
+  const hasLocalUrl = base.visionUrl?.startsWith('http://127.0.0.1') || base.visionUrl?.startsWith('http://localhost')
+
+  return {
+    ...base,
+    visionUrl: status?.url || (hasLocalUrl ? base.visionUrl : LOCAL_VL_MODEL_CONFIG.visionUrl),
+    visionKey: status?.api_key || (hasLocalUrl ? base.visionKey || LOCAL_VL_MODEL_CONFIG.visionKey : LOCAL_VL_MODEL_CONFIG.visionKey),
+    visionModelName: status?.model || (hasLocalUrl ? base.visionModelName || LOCAL_VL_MODEL_CONFIG.visionModelName : LOCAL_VL_MODEL_CONFIG.visionModelName),
+    callPreference: 'custom-local',
+  }
+}
 
 function ConfigAI() {
   const { message, modal } = App.useApp()
@@ -75,17 +103,35 @@ function ConfigAI() {
   const handleLoadModel = async () => {
     setLoadingModel(true)
     try {
-      // 这里应该调用后端API来加载模型
-      // 暂时模拟加载过程
-      await new Promise(resolve => setTimeout(resolve, 2000))
       if (activeTab === 'vision') {
-        setVisionModelLoaded(true)
+        if (!isInTauriMode) {
+          throw new Error('本地视觉模型仅支持 Tauri 桌面环境')
+        }
+
+        const result = await invokeLocalVlModel('start_local_vl_model')
+        if (!result.success) {
+          throw new Error(result.message)
+        }
+
+        const nextConfig = withLocalVisionConfig({
+          ...getAIConfig(),
+          ...form.getFieldsValue(),
+        }, result)
+
+        form.setFieldsValue(nextConfig)
+        setConfig(nextConfig)
+        setCurrentCallPreference('custom-local')
+        saveAIConfigWithNotification(nextConfig)
+        setVisionModelLoaded(result.loaded)
+        message.success(result.message || t('configAI.messages.modelLoadSuccess'))
       } else {
+        await new Promise(resolve => setTimeout(resolve, 2000))
         setImageModelLoaded(true)
+        message.success(t('configAI.messages.modelLoadSuccess'))
       }
-      message.success(t('configAI.messages.modelLoadSuccess'))
     } catch (error) {
-      message.error(t('configAI.messages.modelLoadFailed'))
+      const errorMessage = error instanceof Error ? error.message : t('configAI.messages.modelLoadFailed')
+      message.error(errorMessage)
       if (activeTab === 'vision') {
         setVisionModelLoaded(false)
       } else {
@@ -100,16 +146,17 @@ function ConfigAI() {
   const handleUnloadModel = async () => {
     setLoadingModel(true)
     try {
-      // 这里应该调用后端API来卸载模型
-      // 暂时模拟卸载过程
-      await new Promise(resolve => setTimeout(resolve, 1000))
       if (activeTab === 'vision') {
+        if (isInTauriMode) {
+          await invokeLocalVlModel('stop_local_vl_model')
+        }
         setVisionModelLoaded(false)
       } else {
+        await new Promise(resolve => setTimeout(resolve, 1000))
         setImageModelLoaded(false)
       }
       message.success(t('configAI.messages.modelUnloadSuccess'))
-    } catch (error) {
+    } catch {
       message.error(t('configAI.messages.modelUnloadFailed'))
     } finally {
       setLoadingModel(false)
@@ -135,10 +182,46 @@ function ConfigAI() {
     setCurrentCallPreference(currentConfig.callPreference)
   }, [form, isInTauriMode])
 
+  useEffect(() => {
+    if (!isInTauriMode) {
+      return
+    }
+
+    let cancelled = false
+
+    invokeLocalVlModel('get_local_vl_model_status')
+      .then((status) => {
+        if (cancelled) {
+          return
+        }
+
+        setVisionModelLoaded(status.loaded)
+
+        if (status.loaded && status.url) {
+          const currentConfig = getAIConfig()
+          const nextConfig = withLocalVisionConfig(currentConfig, status)
+          form.setFieldsValue(nextConfig)
+          setConfig(nextConfig)
+          setCurrentCallPreference(nextConfig.callPreference)
+          saveAIConfigWithNotification(nextConfig)
+        }
+      })
+      .catch((error) => {
+        console.warn('获取本地视觉模型状态失败:', error)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [form, isInTauriMode])
+
   const handleSave = (values: AIConfig) => {
     try {
       // 确保保存时的 callPreference 是最新的表单状态
       values.callPreference = currentCallPreference;
+      if (values.callPreference === 'custom-local') {
+        values = withLocalVisionConfig(values)
+      }
 
       const success = saveAIConfigWithNotification(values)
       
@@ -203,6 +286,27 @@ function ConfigAI() {
     // 获取表单当前值
     const currentValues = form.getFieldsValue()
     console.log('📋 当前表单值:', currentValues)
+
+    if (currentValues.callPreference === 'custom-local' && modelType === 'vision') {
+      if (!isInTauriMode) {
+        message.error('本地视觉模型仅支持 Tauri 桌面环境')
+        return
+      }
+
+      const status = await invokeLocalVlModel('get_local_vl_model_status')
+      if (!status.loaded || !status.url) {
+        message.error('请先加载本地视觉模型')
+        return
+      }
+
+      const localConfig = withLocalVisionConfig({
+        ...getAIConfig(),
+        ...currentValues,
+      }, status)
+      form.setFieldsValue(localConfig)
+      saveAIConfigWithNotification(localConfig)
+      Object.assign(currentValues, localConfig)
+    }
     
     // 检查对应模型的表单值是否完整（测试时必须填写完整）
     const url = modelType === 'vision' ? currentValues.visionUrl : currentValues.imageUrl

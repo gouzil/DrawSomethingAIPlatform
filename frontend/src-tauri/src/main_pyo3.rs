@@ -4,6 +4,9 @@
 use pyo3::prelude::*;
 use std::sync::{Arc, Mutex};
 
+mod local_vl;
+use local_vl::{get_local_vl_model_status, start_local_vl_model, stop_local_vl_model, LocalVlState};
+
 struct AppState {
     backend_port: Arc<Mutex<Option<u16>>>,
 }
@@ -96,7 +99,21 @@ fn main() {
         .manage(AppState {
             backend_port: Arc::new(Mutex::new(Some(backend_port))),
         })
-        .invoke_handler(tauri::generate_handler![get_backend_port, get_backend_url])
+        .manage(LocalVlState::default())
+        .on_window_event(|event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event.event() {
+                let app_handle = event.window().app_handle();
+                let local_vl_state: tauri::State<LocalVlState> = app_handle.state();
+                local_vl::stop_local_vl_model_state(local_vl_state.inner());
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_backend_port,
+            get_backend_url,
+            get_local_vl_model_status,
+            start_local_vl_model,
+            stop_local_vl_model
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }

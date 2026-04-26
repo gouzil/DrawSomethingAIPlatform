@@ -18,7 +18,8 @@
         "open": true,
         "sidecar": true,
         "scope": [
-          { "name": "DrawSomethingBackend", "sidecar": true }
+          { "name": "DrawSomethingBackend", "sidecar": true },
+          { "name": "llama-server", "sidecar": true }
         ]
       },
       "http": {
@@ -39,7 +40,8 @@
         "depends": []
       },
       "externalBin": [
-        "binaries/DrawSomethingBackend"
+        "binaries/DrawSomethingBackend",
+        "binaries/llama-server"
       ],
       "icon": [
         "icons/32x32.png",
@@ -57,7 +59,7 @@
         "providerShortName": null,
         "signingIdentity": null
       },
-      "resources": [],
+      "resources": ["../../cpp_model_services"],
       "shortDescription": "",
       "targets": "all",
       "windows": {

@@ -46,7 +46,16 @@ cd scripts
 1. 下载嵌入式 PostgreSQL
 2. 构建前端
 3. 打包后端为 exe
-4. 打包 Tauri 应用
+4. 复制 `cpp_model_services/llama-server.exe` 作为本地视觉模型 sidecar
+5. 打包 Tauri 应用
+
+如需在安装包中内置 Qwen3-VL GGUF 模型，请先运行：
+
+```powershell
+python cpp_model_services\prepare_model.py
+```
+
+该脚本会把模型下载到 `cpp_model_services\models\`，Tauri 会将 `cpp_model_services` 作为资源目录一起打包。
 
 ### 方式二：分步打包
 
@@ -199,6 +208,8 @@ ls frontend\src-tauri\binaries\
 | `frontend/src-tauri/tauri.conf.json` | Tauri 配置文件 |
 | `scripts/build_tauri.ps1` | 一键打包脚本 |
 | `scripts/download_postgres.ps1` | PostgreSQL 下载脚本 |
+| `cpp_model_services/llama-server.exe` | 本地 Qwen3-VL GGUF 服务 sidecar |
+| `cpp_model_services/prepare_model.py` | 下载本地 Qwen3-VL 模型文件 |
 
 ## 🌐 双模式开发
 
