@@ -7,6 +7,7 @@
 - `build_tauri_sqlite.ps1` - SQLite 版本的构建脚本
 - `run_tauri_sqlite.py` - 简化的启动脚本（无 PostgreSQL）
 - `tauri_sqlite.conf.json` - Tauri 配置（移除 PostgreSQL sidecar）
+- `cpp_model_services/llama-server.exe` - 本地 Qwen3-VL 视觉模型 sidecar
 
 ## 使用方法
 
@@ -25,6 +26,14 @@
    .\scripts\build_tauri_sqlite.ps1 -SkipFrontend  # 跳过前端构建
    .\scripts\build_tauri_sqlite.ps1 -SkipBackend   # 跳过后端构建
    ```
+
+4. **内置本地视觉模型（可选）**：
+   ```powershell
+   python cpp_model_services\prepare_model.py
+   .\scripts\build_tauri_sqlite.ps1
+   ```
+
+   `prepare_model.py` 会下载 Qwen3-VL GGUF 和 mmproj 文件到 `cpp_model_services\models\`，构建时会随 `cpp_model_services` 资源一起打包。
 
 ## 主要变化
 

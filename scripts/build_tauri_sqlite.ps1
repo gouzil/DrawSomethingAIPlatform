@@ -152,6 +152,21 @@ Copy-Item $backendExe (Join-Path $tauriSidecarDir "DrawSomethingBackend-x86_64-p
 Write-Host "Backend copied to Tauri" -ForegroundColor Green
 Write-Host ""
 
+# Copy llama.cpp server to Tauri
+Write-Host "Copying llama.cpp server to Tauri..." -ForegroundColor Yellow
+$llamaServerExe = Join-Path $ProjectRoot "cpp_model_services\llama-server.exe"
+
+if (-Not (Test-Path $llamaServerExe)) {
+    Write-Host "llama-server.exe not found: $llamaServerExe" -ForegroundColor Red
+    Write-Host "Place the llama.cpp server binary in cpp_model_services before packaging." -ForegroundColor Yellow
+    exit 1
+}
+
+Copy-Item $llamaServerExe (Join-Path $tauriSidecarDir "llama-server.exe") -Force
+Copy-Item $llamaServerExe (Join-Path $tauriSidecarDir "llama-server-x86_64-pc-windows-msvc.exe") -Force
+Write-Host "llama.cpp server copied to Tauri" -ForegroundColor Green
+Write-Host ""
+
 # Build Tauri
 Write-Host "===================================" -ForegroundColor Cyan
 Write-Host "Building Tauri" -ForegroundColor Cyan

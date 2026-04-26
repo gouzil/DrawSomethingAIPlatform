@@ -23,7 +23,7 @@ class GuessRequest(BaseModel):
     hint: str | None = None  # legacy payload key
     target: str | None = None  # 绘制目标，用于判断是否猜中
     config: ModelConfig | None = None
-    call_preference: str | None = None  # 调用偏好: 'custom' 或 'server'
+    call_preference: str | None = None  # 调用偏好: 'custom', 'server' 或 'custom-local'
     session_id: str | None = None  # 用户会话ID
     language: str | None = None  # 用户界面语言，用于AI猜词提示
 
@@ -69,7 +69,7 @@ async def guess(req: GuessRequest):
     else:
         # 其他情况使用自定义配置
         config_to_use = config_custom
-        provider = "custom"
+        provider = "custom-local" if call_preference == "custom-local" else "custom"
         reason = []
         if call_preference != "server":
             reason.append(f"调用偏好为 '{call_preference}'")

@@ -28,6 +28,12 @@ export const DEFAULT_AI_CONFIG: AIConfig = {
   callPreference: 'server',  // 默认使用服务器调用点
 }
 
+export const LOCAL_VL_MODEL_CONFIG = {
+  visionUrl: 'http://127.0.0.1:8080/v1',
+  visionKey: 'local',
+  visionModelName: 'Qwen3VL-2B-Instruct-GGUF',
+} as const
+
 // 不同平台的预设配置
 export const PLATFORM_PRESETS = {
   baidu: {
@@ -143,6 +149,20 @@ export const isAIConfigValid = (config?: AIConfig, modelType: 'vision' | 'image'
   // 如果选择服务器调用点，则配置始终有效
   if (currentConfig.callPreference === 'server') {
     return true
+  }
+
+  if (currentConfig.callPreference === 'custom-local') {
+    if (modelType === 'vision') {
+      return !!(
+        currentConfig.visionUrl &&
+        currentConfig.visionModelName
+      )
+    }
+
+    return !!(
+      currentConfig.imageUrl &&
+      currentConfig.imageModelName
+    )
   }
   
   // 如果选择自定义服务或本地模型，则需要检查对应模型的 API 配置是否完整

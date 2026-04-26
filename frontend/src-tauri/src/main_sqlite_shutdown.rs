@@ -7,6 +7,9 @@ use std::net::TcpStream;
 use std::io::{Write, Read};
 use std::time::Duration;
 
+mod local_vl;
+use local_vl::{get_local_vl_model_status, start_local_vl_model, stop_local_vl_model, LocalVlState};
+
 // 从日志行中解析端口号
 fn parse_port_from_line(line: &str) -> Option<u16> {
     println!("[调试] parse_port_from_line 输入: {}", line);
@@ -185,6 +188,8 @@ fn cleanup_backend(app_handle: &tauri::AppHandle) {
 
     // 清理 PyInstaller 临时文件
     cleanup_pyinstaller_temp();
+    let local_vl_state: tauri::State<LocalVlState> = app_handle.state();
+    local_vl::stop_local_vl_model_state(local_vl_state.inner());
 
     #[cfg(debug_assertions)]
     println!("✅ 临时文件清理完成");
@@ -196,6 +201,7 @@ fn main() {
             backend_port: Arc::new(Mutex::new(None)),
             backend_child: Arc::new(Mutex::new(None)),
         })
+        .manage(LocalVlState::default())
         .setup(|app| {
             // 仅在调试模式下打印启动信息
             #[cfg(debug_assertions)]
@@ -378,7 +384,12 @@ fn main() {
                 _ => {}
             }
         })
-        .invoke_handler(tauri::generate_handler![get_backend_url])
+        .invoke_handler(tauri::generate_handler![
+            get_backend_url,
+            get_local_vl_model_status,
+            start_local_vl_model,
+            stop_local_vl_model
+        ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
